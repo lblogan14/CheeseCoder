@@ -20,10 +20,9 @@ import { findCommand } from './commands/registry.js';
 import { handleEngineEvent, printBanner, printError, printInfo, printSuccess } from './ui/terminal.js';
 import { askYesNo, readLine } from './ui/prompt.js';
 import { processUserInput } from './engine/input-processor.js';
-import { loadSession, listSessions } from './services/session-storage.js';
+import { loadSession } from './services/session-storage.js';
 import { ensureMemoryDir } from './services/memory.js';
 import { compactMessages } from './engine/compact.js';
-import { getContextUsagePercent } from './engine/compact.js';
 import type { Tool } from './tools/types.js';
 
 const program = new Command()
@@ -144,12 +143,14 @@ async function runRepl(
           });
           if (result === '__COST__') {
             printInfo(engine.getCostSummary());
-          } else if (result === '__COMPACT__') {
+          } else if (result.startsWith('__COMPACT__')) {
+            const customInstructions = result.includes(':') ? result.split(':').slice(1).join(':') : undefined;
             printInfo('Compacting conversation...');
             const compactResult = await compactMessages(
               engine.getMessages(),
               provider,
               engine.config.model,
+              customInstructions,
             );
             if (compactResult.compacted) {
               printSuccess(
@@ -157,19 +158,6 @@ async function runRepl(
               );
             } else {
               printInfo('Nothing to compact (conversation too short).');
-            }
-          } else if (result === '__CONTEXT__') {
-            const pct = getContextUsagePercent(engine.getMessages(), engine.config.model);
-            printInfo(`Context usage: ~${pct}%`);
-          } else if (result === '__SESSIONS__') {
-            const sessions = await listSessions();
-            if (sessions.length === 0) {
-              printInfo('No saved sessions.');
-            } else {
-              const lines = sessions.map(
-                (s) => `  ${s.id}  ${s.updatedAt.slice(0, 16)}  ${s.summary ?? '(no summary)'}`,
-              );
-              printInfo(['Recent sessions:', '', ...lines].join('\n'));
             }
           } else {
             printInfo(result);

@@ -5,8 +5,8 @@ export const compactCommand: LocalCommand = {
   name: 'compact',
   description: 'Summarize and compact conversation history to free context space.',
 
-  async execute() {
-    // Sentinel value — CLI/engine handles the actual compaction
-    return '__COMPACT__';
+  async execute(args) {
+    // Return sentinel + args so the CLI can pass custom instructions to compactMessages()
+    return `__COMPACT__${args ? ':' + args : ''}`;
   },
 };

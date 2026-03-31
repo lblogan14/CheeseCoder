@@ -6,6 +6,13 @@ import { costCommand } from './cost.js';
 import { sessionsCommand } from './sessions.js';
 import { compactCommand } from './compact.js';
 import { contextCommand } from './context.js';
+import { commitCommand } from './commit.js';
+import { prCommand } from './pr.js';
+import { reviewCommand } from './review.js';
+import { diffCommand } from './diff.js';
+import { initCommand } from './init.js';
+import { configCommand } from './config.js';
+import { memoryCommand } from './memory.js';
 
 const ALL_COMMANDS: Command[] = [
   helpCommand,
@@ -15,6 +22,13 @@ const ALL_COMMANDS: Command[] = [
   sessionsCommand,
   compactCommand,
   contextCommand,
+  commitCommand,
+  prCommand,
+  reviewCommand,
+  diffCommand,
+  initCommand,
+  configCommand,
+  memoryCommand,
 ];
 
 export function getCommands(): Command[] {

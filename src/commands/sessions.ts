@@ -1,4 +1,5 @@
 import type { LocalCommand } from './types.js';
+import { listSessions } from '../services/session-storage.js';
 
 export const sessionsCommand: LocalCommand = {
   type: 'local',
@@ -7,7 +8,19 @@ export const sessionsCommand: LocalCommand = {
   aliases: ['resume'],
 
   async execute() {
-    // Sentinel value — CLI handles the actual listing
-    return '__SESSIONS__';
+    const sessions = await listSessions();
+    if (sessions.length === 0) {
+      return 'No saved sessions. Sessions are auto-saved when you exit the REPL.';
+    }
+    const lines = sessions.map(
+      (s) => `  ${s.id}  ${s.updatedAt.slice(0, 16).replace('T', ' ')}  ${s.summary ?? '(no summary)'}`,
+    );
+    return [
+      'Recent sessions:',
+      '',
+      ...lines,
+      '',
+      'Resume with: cheesecoder --resume <id>',
+    ].join('\n');
   },
 };
