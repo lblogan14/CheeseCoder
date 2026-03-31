@@ -3,12 +3,18 @@ import { helpCommand } from './help.js';
 import { clearCommand } from './clear.js';
 import { modelCommand } from './model.js';
 import { costCommand } from './cost.js';
+import { sessionsCommand } from './sessions.js';
+import { compactCommand } from './compact.js';
+import { contextCommand } from './context.js';
 
 const ALL_COMMANDS: Command[] = [
   helpCommand,
   clearCommand,
   modelCommand,
   costCommand,
+  sessionsCommand,
+  compactCommand,
+  contextCommand,
 ];
 
 export function getCommands(): Command[] {

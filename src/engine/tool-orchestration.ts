@@ -1,6 +1,6 @@
-import { randomUUID } from 'crypto';
 import type { ToolUseBlock, ToolResultBlock } from '../providers/types.js';
 import type { Tool, ToolContext } from '../tools/types.js';
+import { checkPermission, type PermissionRules } from '../permissions/checker.js';
 
 /**
  * Execute tool calls from an assistant response.
@@ -14,6 +14,7 @@ export async function executeTools(
   tools: Tool[],
   context: ToolContext,
   askPermission: (message: string) => Promise<boolean>,
+  permissionRules?: PermissionRules,
 ): Promise<ToolResultBlock[]> {
   if (toolUseBlocks.length === 0) return [];
 
@@ -38,17 +39,19 @@ export async function executeTools(
 
   const results: ToolResultBlock[] = [];
 
+  const rules = permissionRules ?? { alwaysAllow: {}, alwaysDeny: {} };
+
   // Run concurrent tools in parallel
   if (concurrent.length > 0) {
     const parallelResults = await Promise.all(
-      concurrent.map((block) => executeSingleTool(block, toolMap, context, askPermission)),
+      concurrent.map((block) => executeSingleTool(block, toolMap, context, askPermission, rules)),
     );
     results.push(...parallelResults);
   }
 
   // Run serial tools one at a time
   for (const block of serial) {
-    const result = await executeSingleTool(block, toolMap, context, askPermission);
+    const result = await executeSingleTool(block, toolMap, context, askPermission, rules);
     results.push(result);
   }
 
@@ -60,6 +63,7 @@ async function executeSingleTool(
   toolMap: Map<string, Tool>,
   context: ToolContext,
   askPermission: (message: string) => Promise<boolean>,
+  rules: PermissionRules,
 ): Promise<ToolResultBlock> {
   const tool = toolMap.get(block.name);
 
@@ -98,28 +102,26 @@ async function executeSingleTool(
       }
     }
 
-    // Check permissions
-    if (tool.checkPermissions) {
-      const permission = await tool.checkPermissions(validInput, context);
-      if (permission.behavior === 'deny') {
+    // Check permissions (centralized rules, then tool-specific)
+    const permission = checkPermission(tool, validInput, context.permissionMode, rules);
+    if (permission.behavior === 'deny') {
+      return {
+        type: 'tool_result',
+        tool_use_id: block.id,
+        content: `Permission denied: ${permission.reason}`,
+        is_error: true,
+      };
+    }
+    if (permission.behavior === 'ask') {
+      const displayName = tool.formatForDisplay?.(validInput) ?? tool.name;
+      const approved = await askPermission(`[${tool.name}] ${displayName}\n${permission.message}`);
+      if (!approved) {
         return {
           type: 'tool_result',
           tool_use_id: block.id,
-          content: `Permission denied: ${permission.reason}`,
+          content: 'User denied permission for this tool use.',
           is_error: true,
         };
-      }
-      if (permission.behavior === 'ask') {
-        const displayName = tool.formatForDisplay?.(validInput) ?? tool.name;
-        const approved = await askPermission(`[${tool.name}] ${displayName}\n${permission.message}`);
-        if (!approved) {
-          return {
-            type: 'tool_result',
-            tool_use_id: block.id,
-            content: 'User denied permission for this tool use.',
-            is_error: true,
-          };
-        }
       }
     }
 

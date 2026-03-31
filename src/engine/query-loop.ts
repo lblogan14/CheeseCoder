@@ -12,8 +12,11 @@ import type { Tool, ToolContext } from '../tools/types.js';
 import type { Message } from '../messages/types.js';
 import { createAssistantMessage, createUserMessage } from '../messages/helpers.js';
 import { normalizeForAPI } from '../messages/normalize.js';
+import type { PermissionMode } from '../permissions/types.js';
+import { loadPermissionRules } from '../permissions/checker.js';
 import { CostTracker } from './cost-tracker.js';
 import { executeTools } from './tool-orchestration.js';
+import { shouldAutoCompact, compactMessages, type AutoCompactState } from './compact.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -32,6 +35,8 @@ export interface QueryLoopParams {
   costTracker: CostTracker;
   signal: AbortSignal;
   askPermission: (message: string) => Promise<boolean>;
+  permissionMode: PermissionMode;
+  cwd: string;
 }
 
 export type LoopEvent =
@@ -69,17 +74,29 @@ export async function* queryLoop(
 
   const conversation = [...messages];
   let turnCount = 0;
+  const autoCompactState: AutoCompactState = { consecutiveFailures: 0 };
+  const permissionRules = await loadPermissionRules();
 
   const toolContext: ToolContext = {
-    cwd: process.cwd(),
+    cwd: params.cwd,
     abortSignal: signal,
-    permissionMode: 'default',
-    config: {} as ToolContext['config'], // Will be set by QueryEngine
+    permissionMode: params.permissionMode,
+    config: {} as ToolContext['config'],
   };
 
   while (true) {
     turnCount++;
     signal.throwIfAborted();
+
+    // Auto-compact if approaching context limit
+    if (shouldAutoCompact(conversation, model, autoCompactState)) {
+      const result = await compactMessages(conversation, provider, model);
+      if (result.compacted) {
+        autoCompactState.consecutiveFailures = 0;
+      } else {
+        autoCompactState.consecutiveFailures++;
+      }
+    }
 
     // Build request
     const llmMessages = normalizeForAPI(conversation);
@@ -200,7 +217,7 @@ export async function* queryLoop(
       yield { type: 'tool_start', toolName: tu.name, toolId: tu.id };
     }
 
-    const toolResults = await executeTools(toolUseBlocks, tools, toolContext, askPermission);
+    const toolResults = await executeTools(toolUseBlocks, tools, toolContext, askPermission, permissionRules);
 
     for (const tr of toolResults) {
       const content = typeof tr.content === 'string' ? tr.content : JSON.stringify(tr.content);

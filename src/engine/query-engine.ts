@@ -1,4 +1,4 @@
-import type { LLMProvider, ToolSchema } from '../providers/types.js';
+import type { ContentBlock, LLMProvider, ToolSchema } from '../providers/types.js';
 import type { Tool, ToolContext } from '../tools/types.js';
 import type { Message } from '../messages/types.js';
 import type { CheeseCoderConfig } from '../config/types.js';
@@ -7,6 +7,8 @@ import { CostTracker } from './cost-tracker.js';
 import { assembleSystemPrompt } from './context.js';
 import { queryLoop, type LoopEvent, type TerminalReason } from './query-loop.js';
 import { zodToJsonSchema } from '../utils/schema.js';
+import { saveSession, newSessionId } from '../services/session-storage.js';
+import { loadMemoryPrompt } from '../services/memory.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -22,6 +24,7 @@ export interface QueryEngineConfig {
   config: CheeseCoderConfig;
   tools: Tool[];
   askPermission: (message: string) => Promise<boolean>;
+  sessionId?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -30,19 +33,21 @@ export interface QueryEngineConfig {
 
 export class QueryEngine {
   private provider: LLMProvider;
-  private config: CheeseCoderConfig;
+  readonly config: CheeseCoderConfig;
   private tools: Tool[];
   private toolSchemas: ToolSchema[];
   private messages: Message[] = [];
   private costTracker = new CostTracker();
   private abortController = new AbortController();
   private askPermission: (message: string) => Promise<boolean>;
+  readonly sessionId: string;
 
   constructor(engineConfig: QueryEngineConfig) {
     this.provider = engineConfig.provider;
     this.config = engineConfig.config;
     this.tools = engineConfig.tools;
     this.askPermission = engineConfig.askPermission;
+    this.sessionId = engineConfig.sessionId ?? newSessionId();
 
     // Pre-compute tool schemas
     this.toolSchemas = this.tools.map((tool) => ({
@@ -54,9 +59,10 @@ export class QueryEngine {
 
   /**
    * Submit a user message and stream the agent's response.
+   * Accepts a string prompt or pre-built content blocks (from input processor).
    */
   async *submitMessage(
-    prompt: string,
+    prompt: string | ContentBlock[],
   ): AsyncGenerator<EngineEvent> {
     // Add user message
     const userMsg = createUserMessage(prompt);
@@ -64,11 +70,13 @@ export class QueryEngine {
 
     yield { type: 'session_start' };
 
-    // Build system prompt
+    // Build system prompt (includes memory)
+    const memoryPrompt = await loadMemoryPrompt();
     const systemPrompt = await assembleSystemPrompt({
       tools: this.tools,
       model: this.config.model,
       cwd: this.config.cwd,
+      customPrompt: memoryPrompt ?? undefined,
     });
 
     // Run query loop
@@ -85,6 +93,8 @@ export class QueryEngine {
       costTracker: this.costTracker,
       signal: this.abortController.signal,
       askPermission: this.askPermission,
+      permissionMode: this.config.permissionMode,
+      cwd: this.config.cwd,
     });
 
     let result: IteratorResult<LoopEvent, TerminalReason>;
@@ -92,14 +102,11 @@ export class QueryEngine {
       result = await loop.next();
       if (!result.done) {
         yield result.value;
-
-        // Keep conversation in sync — new messages from the loop
-        if (result.value.type === 'message') {
-          // Messages are already added to conversation inside queryLoop
-          // Update our reference to the latest messages
-        }
       }
     } while (!result.done);
+
+    // Auto-save session after each query
+    await this.persistSession().catch(() => {});
 
     yield { type: 'session_end', reason: result.value };
   }
@@ -111,8 +118,13 @@ export class QueryEngine {
   }
 
   /** Get the conversation history. */
-  getMessages(): readonly Message[] {
+  getMessages(): Message[] {
     return this.messages;
+  }
+
+  /** Set messages (used for session restore). */
+  setMessages(messages: Message[]): void {
+    this.messages = messages;
   }
 
   /** Get cost tracking summary. */
@@ -128,5 +140,20 @@ export class QueryEngine {
   /** Clear conversation history. */
   clearMessages(): void {
     this.messages = [];
+  }
+
+  /** Switch provider at runtime. */
+  setProvider(provider: LLMProvider): void {
+    this.provider = provider;
+  }
+
+  /** Persist session to disk. */
+  async persistSession(): Promise<void> {
+    await saveSession(this.sessionId, this.messages, {
+      startedAt: new Date(this.costTracker.startTime).toISOString(),
+      cwd: this.config.cwd,
+      model: this.config.model,
+      provider: this.config.provider,
+    });
   }
 }
