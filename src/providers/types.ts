@@ -158,7 +158,7 @@ export interface LLMProvider {
 // ---------------------------------------------------------------------------
 
 export interface ProviderConfig {
-  type: 'anthropic' | 'openai' | 'ollama' | 'custom';
+  type: 'anthropic' | 'openai' | 'gemini' | 'ollama' | 'custom';
   apiKey?: string;
   baseUrl?: string;
   model: string;

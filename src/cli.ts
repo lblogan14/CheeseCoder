@@ -19,7 +19,7 @@ const program = new Command()
   .name('cheesecoder')
   .description('AI coding agent that works with any LLM provider')
   .version('0.1.0')
-  .option('-p, --provider <provider>', 'LLM provider (anthropic, openai, ollama, custom)')
+  .option('-p, --provider <provider>', 'LLM provider (anthropic, openai, gemini, ollama, custom)')
   .option('-m, --model <model>', 'Model name')
   .option('-k, --api-key <key>', 'API key')
   .option('--base-url <url>', 'Custom API base URL')
@@ -33,7 +33,7 @@ const program = new Command()
 
       // Validate provider
       const provider = createProvider({
-        type: config.provider as 'anthropic' | 'openai' | 'ollama' | 'custom',
+        type: config.provider as 'anthropic' | 'openai' | 'gemini' | 'ollama' | 'custom',
         apiKey: config.apiKey,
         baseUrl: config.baseUrl,
         model: config.model,

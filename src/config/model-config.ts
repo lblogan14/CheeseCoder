@@ -33,6 +33,14 @@ const MODEL_PRICING: Record<string, ModelPricing> = {
   o3: { inputTokens: 2, outputTokens: 8 },
   'o3-mini': { inputTokens: 1.1, outputTokens: 4.4 },
   'o4-mini': { inputTokens: 1.1, outputTokens: 4.4 },
+
+  // Google Gemini
+  'gemini-2.5-pro': { inputTokens: 1.25, outputTokens: 10 },
+  'gemini-2.5-flash': { inputTokens: 0.15, outputTokens: 0.6 },
+  'gemini-2.5-flash-lite': { inputTokens: 0.075, outputTokens: 0.3 },
+  'gemini-2.0-flash': { inputTokens: 0.1, outputTokens: 0.4 },
+  'gemini-1.5-pro': { inputTokens: 1.25, outputTokens: 5 },
+  'gemini-1.5-flash': { inputTokens: 0.075, outputTokens: 0.3 },
 };
 
 // Create aliases for short model names
@@ -51,5 +59,6 @@ export function getDefaultMaxTokens(model: string): number {
   if (model.includes('claude')) return 16384;
   if (model.includes('gpt-4o')) return 16384;
   if (model.startsWith('o')) return 100000;
+  if (model.includes('gemini')) return 65536;
   return 4096;
 }

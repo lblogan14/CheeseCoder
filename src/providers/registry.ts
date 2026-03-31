@@ -1,6 +1,7 @@
 import type { LLMProvider, ProviderConfig } from './types.js';
 import { AnthropicProvider } from './anthropic.js';
 import { OpenAIProvider } from './openai.js';
+import { GeminiProvider } from './gemini.js';
 
 /**
  * Create an LLM provider from configuration.
@@ -11,6 +12,8 @@ export function createProvider(config: ProviderConfig): LLMProvider {
       return new AnthropicProvider(config.apiKey, config.baseUrl);
     case 'openai':
       return new OpenAIProvider(config.apiKey, config.baseUrl);
+    case 'gemini':
+      return new GeminiProvider(config.apiKey);
     case 'ollama':
       // Ollama uses OpenAI-compatible API
       return new OpenAIProvider(
@@ -33,6 +36,7 @@ export function getAvailableProviders(): Array<{ type: string; description: stri
   return [
     { type: 'anthropic', description: 'Anthropic Claude models (claude-sonnet-4, claude-opus-4, etc.)' },
     { type: 'openai', description: 'OpenAI models (gpt-4o, o1, o3, etc.)' },
+    { type: 'gemini', description: 'Google Gemini models (gemini-2.5-flash, gemini-2.5-pro, etc.)' },
     { type: 'ollama', description: 'Local models via Ollama (llama3, codellama, etc.)' },
     { type: 'custom', description: 'Any OpenAI-compatible API endpoint' },
   ];
