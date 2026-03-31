@@ -1,1 +1,15 @@
 code_to_refactor/**
+.claude/**
+CLAUDE.md
+
+# Build
+node_modules/
+dist/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
