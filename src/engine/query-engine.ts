@@ -9,6 +9,8 @@ import { queryLoop, type LoopEvent, type TerminalReason } from './query-loop.js'
 import { zodToJsonSchema } from '../utils/schema.js';
 import { saveSession, newSessionId } from '../services/session-storage.js';
 import { loadMemoryPrompt } from '../services/memory.js';
+import { getAllMcpTools } from '../services/mcp/client.js';
+import { getMcpToolJsonSchema } from '../tools/mcp/index.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -50,11 +52,16 @@ export class QueryEngine {
     this.sessionId = engineConfig.sessionId ?? newSessionId();
 
     // Pre-compute tool schemas
-    this.toolSchemas = this.tools.map((tool) => ({
-      name: tool.name,
-      description: tool.description,
-      input_schema: zodToJsonSchema(tool.inputSchema),
-    }));
+    // MCP tools provide their own JSON Schema; built-in tools convert from Zod
+    const mcpToolDefs = new Map(getAllMcpTools().map((t) => [`mcp__${t.serverName}__${t.name}`, t]));
+    this.toolSchemas = this.tools.map((tool) => {
+      const mcpDef = mcpToolDefs.get(tool.name);
+      return {
+        name: tool.name,
+        description: tool.description,
+        input_schema: mcpDef ? getMcpToolJsonSchema(mcpDef) : zodToJsonSchema(tool.inputSchema),
+      };
+    });
   }
 
   /**

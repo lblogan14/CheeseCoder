@@ -13,6 +13,7 @@ import { diffCommand } from './diff.js';
 import { initCommand } from './init.js';
 import { configCommand } from './config.js';
 import { memoryCommand } from './memory.js';
+import { mcpCommand } from './mcp.js';
 
 const ALL_COMMANDS: Command[] = [
   helpCommand,
@@ -29,6 +30,7 @@ const ALL_COMMANDS: Command[] = [
   initCommand,
   configCommand,
   memoryCommand,
+  mcpCommand,
 ];
 
 export function getCommands(): Command[] {

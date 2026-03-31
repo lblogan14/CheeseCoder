@@ -23,6 +23,9 @@ import { processUserInput } from './engine/input-processor.js';
 import { loadSession } from './services/session-storage.js';
 import { ensureMemoryDir } from './services/memory.js';
 import { compactMessages } from './engine/compact.js';
+import { loadMcpConfig } from './services/mcp/config.js';
+import { connectMcpServer, getAllMcpTools } from './services/mcp/client.js';
+import { createMcpToolWrapper } from './tools/mcp/index.js';
 import type { Tool } from './tools/types.js';
 
 const program = new Command()
@@ -60,11 +63,29 @@ const program = new Command()
         process.exit(1);
       }
 
-      // Register tools
+      // Register built-in tools
       const tools: Tool[] = [
         BashTool, FileReadTool, FileEditTool, FileWriteTool, GlobTool, GrepTool,
         AgentTool, WebFetchTool, WebSearchTool, TodoWriteTool, NotebookEditTool, AskUserTool,
       ];
+
+      // Auto-connect MCP servers from .mcp.json (non-blocking)
+      const mcpConfig = await loadMcpConfig(config.cwd);
+      for (const [name, serverConfig] of Object.entries(mcpConfig.mcpServers)) {
+        try {
+          const conn = await connectMcpServer(name, serverConfig);
+          printInfo(`MCP: connected to '${name}' (${conn.tools.length} tools)`);
+        } catch (error) {
+          const msg = error instanceof Error ? error.message : String(error);
+          printInfo(`MCP: failed to connect '${name}': ${msg}`);
+        }
+      }
+
+      // Merge MCP tools with built-in tools
+      const mcpToolDefs = getAllMcpTools();
+      for (const def of mcpToolDefs) {
+        tools.push(createMcpToolWrapper(def));
+      }
 
       // Create engine (optionally resuming a session)
       const engine = new QueryEngine({
