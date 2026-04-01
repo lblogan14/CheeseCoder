@@ -20,6 +20,11 @@ import { planCommand } from './plan.js';
 import { permissionsCommand } from './permissions.js';
 import { tasksCommand } from './tasks.js';
 import { exitCommand } from './exit.js';
+import { exportCommand } from './export.js';
+import { copyCommand } from './copy.js';
+import { effortCommand } from './effort.js';
+import { themeCommand } from './theme.js';
+import { branchCommand } from './branch.js';
 
 const ALL_COMMANDS: Command[] = [
   helpCommand,
@@ -43,6 +48,11 @@ const ALL_COMMANDS: Command[] = [
   permissionsCommand,
   tasksCommand,
   exitCommand,
+  exportCommand,
+  copyCommand,
+  effortCommand,
+  themeCommand,
+  branchCommand,
 ];
 
 export function getCommands(): Command[] {

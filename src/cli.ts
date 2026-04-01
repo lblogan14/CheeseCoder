@@ -18,6 +18,9 @@ import { NotebookEditTool } from './tools/notebook-edit/index.js';
 import { AskUserTool } from './tools/ask-user/index.js';
 import { EnterWorktreeTool, ExitWorktreeTool } from './tools/worktree/index.js';
 import { SendMessageTool } from './tools/send-message/index.js';
+import { SkillTool } from './tools/skill/index.js';
+import { TeamCreateTool } from './tools/team-create/index.js';
+import { TeamDeleteTool } from './tools/team-delete/index.js';
 import { findCommand } from './commands/registry.js';
 import { handleEngineEvent, printBanner, printError, printInfo, printSuccess } from './ui/terminal.js';
 import { askYesNo, readLine } from './ui/prompt.js';
@@ -29,6 +32,7 @@ import { setHooksConfig, type HooksConfig } from './services/hooks/index.js';
 import { loadSkills } from './services/skills/index.js';
 import { loadPlugins } from './services/plugins/index.js';
 import { initFileHistory } from './services/file-history.js';
+import { loadFeatureFlags } from './services/feature-flags.js';
 import { loadMcpConfig } from './services/mcp/config.js';
 import { connectMcpServer, getAllMcpTools } from './services/mcp/client.js';
 import { createMcpToolWrapper } from './tools/mcp/index.js';
@@ -52,6 +56,7 @@ const program = new Command()
       const config = await loadConfig(options);
 
       // Initialize subsystems
+      await loadFeatureFlags();
       await ensureMemoryDir();
       await loadSkills(config.cwd);
       await loadPlugins();
@@ -93,6 +98,7 @@ const program = new Command()
         BashTool, FileReadTool, FileEditTool, FileWriteTool, GlobTool, GrepTool,
         AgentTool, WebFetchTool, WebSearchTool, TodoWriteTool, NotebookEditTool, AskUserTool,
         EnterWorktreeTool, ExitWorktreeTool, SendMessageTool,
+        SkillTool, TeamCreateTool, TeamDeleteTool,
       ];
 
       // Auto-connect MCP servers from .mcp.json (non-blocking)
