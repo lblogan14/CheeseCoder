@@ -1,6 +1,7 @@
 import type { ToolUseBlock, ToolResultBlock } from '../providers/types.js';
 import type { Tool, ToolContext } from '../tools/types.js';
 import { checkPermission, type PermissionRules } from '../permissions/checker.js';
+import { fireHook } from '../services/hooks/index.js';
 
 /**
  * Execute tool calls from an assistant response.
@@ -102,8 +103,21 @@ async function executeSingleTool(
       }
     }
 
+    // Fire PreToolUse hook
+    const preHook = await fireHook('PreToolUse', { toolName: tool.name, toolInput: validInput });
+    if (!preHook.continue) {
+      return {
+        type: 'tool_result',
+        tool_use_id: block.id,
+        content: `Blocked by hook: ${preHook.reason ?? 'PreToolUse hook returned continue=false'}`,
+        is_error: true,
+      };
+    }
+    // Hook may have modified the input
+    const finalInput = preHook.updatedInput ? { ...validInput, ...preHook.updatedInput } : validInput;
+
     // Check permissions (centralized rules, then tool-specific)
-    const permission = checkPermission(tool, validInput, context.permissionMode, rules);
+    const permission = checkPermission(tool, finalInput, context.permissionMode, rules);
     if (permission.behavior === 'deny') {
       return {
         type: 'tool_result',
@@ -126,8 +140,11 @@ async function executeSingleTool(
     }
 
     // Execute
-    const result = await tool.call(validInput, context);
+    const result = await tool.call(finalInput, context);
     const formatted = tool.formatResult(result);
+
+    // Fire PostToolUse hook
+    await fireHook('PostToolUse', { toolName: tool.name, toolInput: finalInput, toolOutput: formatted.text });
 
     return {
       type: 'tool_result',

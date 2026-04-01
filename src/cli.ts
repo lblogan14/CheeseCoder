@@ -16,6 +16,8 @@ import { WebSearchTool } from './tools/web-search/index.js';
 import { TodoWriteTool } from './tools/todo/index.js';
 import { NotebookEditTool } from './tools/notebook-edit/index.js';
 import { AskUserTool } from './tools/ask-user/index.js';
+import { EnterWorktreeTool, ExitWorktreeTool } from './tools/worktree/index.js';
+import { SendMessageTool } from './tools/send-message/index.js';
 import { findCommand } from './commands/registry.js';
 import { handleEngineEvent, printBanner, printError, printInfo, printSuccess } from './ui/terminal.js';
 import { askYesNo, readLine } from './ui/prompt.js';
@@ -23,6 +25,10 @@ import { processUserInput } from './engine/input-processor.js';
 import { loadSession } from './services/session-storage.js';
 import { ensureMemoryDir } from './services/memory.js';
 import { compactMessages } from './engine/compact.js';
+import { setHooksConfig, type HooksConfig } from './services/hooks/index.js';
+import { loadSkills } from './services/skills/index.js';
+import { loadPlugins } from './services/plugins/index.js';
+import { initFileHistory } from './services/file-history.js';
 import { loadMcpConfig } from './services/mcp/config.js';
 import { connectMcpServer, getAllMcpTools } from './services/mcp/client.js';
 import { createMcpToolWrapper } from './tools/mcp/index.js';
@@ -45,8 +51,27 @@ const program = new Command()
     try {
       const config = await loadConfig(options);
 
-      // Ensure memory directory
+      // Initialize subsystems
       await ensureMemoryDir();
+      await loadSkills(config.cwd);
+      await loadPlugins();
+
+      // Load hooks from settings.json if present
+      try {
+        const { readFile } = await import('fs/promises');
+        const { join } = await import('path');
+        const { homedir } = await import('os');
+        for (const path of [
+          join(config.cwd, '.cheesecoder', 'settings.json'),
+          join(homedir(), '.cheesecoder', 'settings.json'),
+        ]) {
+          try {
+            const raw = await readFile(path, 'utf-8');
+            const settings = JSON.parse(raw);
+            if (settings.hooks) setHooksConfig(settings.hooks as HooksConfig);
+          } catch { /* no file */ }
+        }
+      } catch { /* ignore */ }
 
       // Validate provider
       const provider = createProvider({
@@ -67,6 +92,7 @@ const program = new Command()
       const tools: Tool[] = [
         BashTool, FileReadTool, FileEditTool, FileWriteTool, GlobTool, GrepTool,
         AgentTool, WebFetchTool, WebSearchTool, TodoWriteTool, NotebookEditTool, AskUserTool,
+        EnterWorktreeTool, ExitWorktreeTool, SendMessageTool,
       ];
 
       // Auto-connect MCP servers from .mcp.json (non-blocking)
@@ -97,6 +123,9 @@ const program = new Command()
         },
         sessionId: options.resume,
       });
+
+      // Initialize file history tracking
+      initFileHistory(engine.sessionId);
 
       // Resume session if requested
       if (options.resume) {
@@ -162,7 +191,9 @@ async function runRepl(
             messages: engine.getMessages(),
             cwd: engine.config.cwd,
           });
-          if (result === '__COST__') {
+          if (result === '__EXIT__') {
+            break; // Exits the while loop → triggers session save + goodbye
+          } else if (result === '__COST__') {
             printInfo(engine.getCostSummary());
           } else if (result.startsWith('__COMPACT__')) {
             const customInstructions = result.includes(':') ? result.split(':').slice(1).join(':') : undefined;

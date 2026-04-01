@@ -14,6 +14,12 @@ import { initCommand } from './init.js';
 import { configCommand } from './config.js';
 import { memoryCommand } from './memory.js';
 import { mcpCommand } from './mcp.js';
+import { statusCommand } from './status.js';
+import { doctorCommand } from './doctor.js';
+import { planCommand } from './plan.js';
+import { permissionsCommand } from './permissions.js';
+import { tasksCommand } from './tasks.js';
+import { exitCommand } from './exit.js';
 
 const ALL_COMMANDS: Command[] = [
   helpCommand,
@@ -31,6 +37,12 @@ const ALL_COMMANDS: Command[] = [
   configCommand,
   memoryCommand,
   mcpCommand,
+  statusCommand,
+  doctorCommand,
+  planCommand,
+  permissionsCommand,
+  tasksCommand,
+  exitCommand,
 ];
 
 export function getCommands(): Command[] {
